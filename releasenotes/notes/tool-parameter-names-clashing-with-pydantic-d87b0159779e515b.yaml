@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    `create_tool_from_function`, the `@tool` decorator and `ComponentTool` no longer fail with a
+    `SchemaGenerationError` when a parameter name clashes with a Pydantic `BaseModel` attribute, such as
+    `model_config` or `model_dump`. The tool schema keeps the parameter name, and parameters such as `schema` or
+    `json` no longer trigger a Pydantic "shadows an attribute" warning.

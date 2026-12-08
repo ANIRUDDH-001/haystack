@@ -236,6 +236,23 @@ def _dataclass_to_pydantic_model(dc_type: Any, *, converting: frozenset[type] = 
     return create_model(cls.__name__, **field_defs)
 
 
+def _schema_field_name(param_name: str) -> str:
+    """
+    Returns the name to use for a tool parameter in the Pydantic model that generates the tool's JSON schema.
+
+    Pydantic rejects field names that clash with `BaseModel` attributes, such as `model_config` or `model_dump`,
+    and warns about others, such as `schema` or `json`. Such parameters get a prefixed field name instead; callers
+    set the parameter name as the field alias, so the JSON schema still uses the parameter name.
+    Names starting with an underscore are returned unchanged, because Pydantic treats them as private attributes.
+
+    :param param_name: The name of the tool parameter.
+    :returns: A field name that Pydantic accepts.
+    """
+    if not param_name.startswith("_") and hasattr(BaseModel, param_name):
+        return f"haystack_param_{param_name}"
+    return param_name
+
+
 def _resolve_type(_type: Any, *, converting: frozenset[type] = frozenset()) -> Any:  # noqa: PLR0911
     """
     Recursively resolve and convert complex type annotations, transforming dataclasses into Pydantic-compatible types.

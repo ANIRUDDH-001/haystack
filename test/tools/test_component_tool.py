@@ -236,6 +236,35 @@ class TestComponentTool:
         assert "reply" in result
         assert result["reply"] == "Hello, world!"
 
+    def test_from_component_with_parameter_names_clashing_with_pydantic_basemodel(self, recwarn):
+        @component
+        class Trainer:
+            @component.output_types(reply=str)
+            def run(self, model_config: dict[str, Any], schema: str = "default") -> dict[str, str]:
+                """
+                Train a model.
+
+                :param model_config: the model configuration
+                """
+                return {"reply": f"{model_config} {schema}"}
+
+        tool = ComponentTool(component=Trainer())
+
+        assert tool.parameters == {
+            "type": "object",
+            "properties": {
+                "model_config": {
+                    "type": "object",
+                    "additionalProperties": True,
+                    "description": "the model configuration",
+                },
+                "schema": {"type": "string", "default": "default", "description": "Input 'schema' for the component."},
+            },
+            "required": ["model_config"],
+        }
+        assert not [w for w in recwarn if "shadows an attribute" in str(w.message)]
+        assert tool.invoke(model_config={"lr": 0.1}) == {"reply": "{'lr': 0.1} default"}
+
     def test_custom_parameters_warn_unknown_component_input(self, caplog):
         parameters = {"type": "object", "properties": {"text": {"type": "string"}, "unknown": {"type": "string"}}}
         tool = ComponentTool(component=SimpleComponent(), parameters=parameters)

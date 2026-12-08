@@ -6,12 +6,12 @@ import inspect
 from collections.abc import Callable
 from typing import Any, overload
 
-from pydantic import create_model
+from pydantic import Field, create_model
 
 from haystack.core.type_utils import _resolve_parameter_types
 
 from .errors import SchemaGenerationError
-from .parameters_schema_utils import _contains_callable_type, _is_state_annotation
+from .parameters_schema_utils import _contains_callable_type, _is_state_annotation, _schema_field_name
 from .tool import Tool
 
 
@@ -176,7 +176,8 @@ def create_tool_from_function(
         # if the parameter has not a default value, Pydantic requires an Ellipsis (...)
         # to explicitly indicate that the parameter is required
         default = param.default if param.default is not param.empty else ...
-        fields[param_name] = (annotation, default)
+        field_name = _schema_field_name(param_name)
+        fields[field_name] = (annotation, default if field_name == param_name else Field(default, alias=param_name))
 
         if hasattr(annotation, "__metadata__"):
             descriptions[param_name] = annotation.__metadata__[0]

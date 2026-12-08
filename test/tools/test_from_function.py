@@ -112,6 +112,31 @@ def test_from_function_defaulted_underscore_parameter_omitted_from_schema():
     assert tool.invoke() == "acme/A-1"
 
 
+def test_from_function_parameter_names_clashing_with_pydantic_basemodel(recwarn):
+    def train(
+        model_config: Annotated[dict[str, Any], "the model configuration"],
+        schema: str = "default",
+        model_dump: bool = False,
+        _iter: int = 42,  # private to Pydantic, so left out of the schema even though BaseModel has `_iter`
+    ) -> str:
+        """Train a model."""
+        return f"{model_config} {schema} {model_dump} {_iter}"
+
+    tool = create_tool_from_function(function=train)
+
+    assert tool.parameters == {
+        "type": "object",
+        "properties": {
+            "model_config": {"type": "object", "additionalProperties": True, "description": "the model configuration"},
+            "schema": {"type": "string", "default": "default"},
+            "model_dump": {"type": "boolean", "default": False},
+        },
+        "required": ["model_config"],
+    }
+    assert not [w for w in recwarn if "shadows an attribute" in str(w.message)]
+    assert tool.invoke(model_config={"lr": 0.1}, schema="s") == "{'lr': 0.1} s False 42"
+
+
 def test_from_function_annotated():
     def function_with_annotations(
         city: Annotated[str, "the city for which to get the weather"] = "Munich",
